@@ -1,0 +1,59 @@
+type DayRowLike = {
+  phone_done: boolean;
+  life_done: boolean;
+  tv_done: boolean;
+};
+
+export function isDayComplete(day?: DayRowLike) {
+  return !!(day && day.phone_done && day.life_done && day.tv_done);
+}
+
+function toLocalDay(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+/** Challenge boshlangan kundan N-kun qachon ochilishini hisoblaydi. */
+export function getDayUnlockDate(startedAt: string, dayNumber: number): Date {
+  const start = toLocalDay(new Date(startedAt));
+  start.setDate(start.getDate() + dayNumber - 1);
+  return start;
+}
+
+/**
+ * Kun ochiq bo'lishi uchun:
+ * 1) Kalendar sanasi yetgan bo'lishi kerak (2-kun = boshlangan kundan 1 kun o'tgach)
+ * 2) N > 1 bo'lsa, oldingi kun to'liq bajarilgan bo'lishi kerak
+ */
+export function isDayUnlocked(
+  dayNumber: number,
+  startedAt: string,
+  dMap: Record<number, DayRowLike | undefined>
+): boolean {
+  const today = toLocalDay(new Date());
+  const unlockDate = getDayUnlockDate(startedAt, dayNumber);
+
+  if (today < unlockDate) return false;
+  if (dayNumber === 1) return true;
+  return isDayComplete(dMap[dayNumber - 1]);
+}
+
+/** Hozirgi fokusdagi kun — birinchi tugallanmagan kun. */
+export function getCurrentDay(
+  _startedAt: string,
+  dMap: Record<number, DayRowLike | undefined>
+): number {
+  for (let n = 1; n <= 40; n++) {
+    if (!isDayComplete(dMap[n])) return n;
+  }
+  return 40;
+}
+
+export function formatUnlockDate(date: Date): string {
+  return date.toLocaleDateString("uz-UZ", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
