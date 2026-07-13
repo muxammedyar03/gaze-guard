@@ -36,12 +36,29 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
+  const params = request.nextUrl.searchParams;
 
-  // Email tasdiqlash havolasi ba'zan bosh sahifaga keladi — callback'ga yo'naltiramiz.
-  if (path === "/" && request.nextUrl.searchParams.has("code")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/auth/callback";
-    return NextResponse.redirect(url);
+  // Confirm/error havolalari ba'zan Site URL (/) ga keladi.
+  if (path === "/") {
+    if (params.has("code") || params.has("token_hash")) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/auth/callback";
+      return NextResponse.redirect(url);
+    }
+
+    const errorCode = params.get("error_code") || params.get("error");
+    if (errorCode) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.search = "";
+      url.searchParams.set(
+        "error",
+        errorCode === "otp_expired" || params.get("error_code") === "otp_expired"
+          ? "otp_expired"
+          : "auth"
+      );
+      return NextResponse.redirect(url);
+    }
   }
 
   const isAuthPage = path === "/login" || path === "/register";

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import AuthHashHandler from "@/components/AuthHashHandler";
 
 export default async function HomePage() {
   const supabase = createClient();
@@ -14,6 +15,7 @@ export default async function HomePage() {
 
   return (
     <main className="min-h-screen flex flex-col items-center justify-center px-6 text-center island-gradient">
+      <AuthHashHandler />
       <h1 className="text-3xl font-bold text-slate-800 mb-3">
         Ko&apos;zni tiyish
       </h1>

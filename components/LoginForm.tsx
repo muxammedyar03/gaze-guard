@@ -23,7 +23,9 @@ function SubmitButton() {
 export default function LoginForm() {
   const [state, formAction] = useFormState(login, initialState);
   const searchParams = useSearchParams();
-  const authError = searchParams.get("error") === "auth";
+  const errorParam = searchParams.get("error");
+  const authError = errorParam === "auth";
+  const otpExpired = errorParam === "otp_expired";
 
   return (
     <main className="min-h-screen flex items-center justify-center px-6 bg-gradient-to-b from-cream to-sky">
@@ -64,6 +66,13 @@ export default function LoginForm() {
               placeholder="••••••••"
             />
           </div>
+
+          {otpExpired && !state.message && (
+            <p className="text-xs text-red-500 bg-red-50 rounded-lg px-3 py-2 leading-relaxed">
+              Tasdiqlash havolasi muddati o&apos;tgan yoki allaqachon ishlatilgan.
+              Yangi hisob yarating yoki Confirm email o&apos;chirilgan bo&apos;lsa to&apos;g&apos;ridan-to&apos;g&apos;ri kiring.
+            </p>
+          )}
 
           {authError && !state.message && (
             <p className="text-xs text-red-500 bg-red-50 rounded-lg px-3 py-2">
