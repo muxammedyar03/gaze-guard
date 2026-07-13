@@ -38,11 +38,13 @@ export async function register(
   });
 
   if (error) {
+    console.log(error);
     return { error: translateAuthError(error.message, error.code) };
   }
 
   // Email tasdiqlash yoqilgan bo'lsa, sessiya bo'lmaydi — xabar ko'rsatamiz.
   if (data.user && !data.session) {
+    console.log(data);
     return {
       error: null,
       message: `Sizning emailingizga tasdiqlash xati yuborildi (${email}). Emailingizdagi havolani bosib hisobingizni faollashtiring, so'ng kirishingiz mumkin.`,
