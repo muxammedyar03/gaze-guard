@@ -38,7 +38,7 @@ export async function register(
   });
 
   if (error) {
-    return { error: translateAuthError(error.message) };
+    return { error: translateAuthError(error.message, error.code) };
   }
 
   // Email tasdiqlash yoqilgan bo'lsa, sessiya bo'lmaydi — xabar ko'rsatamiz.
@@ -81,7 +81,7 @@ export async function login(
           "Emailingiz hali tasdiqlanmagan. Tasdiqlash xatidagi havolani bosing. Xat kelmadimi? Spam papkasini ham tekshiring.",
       };
     }
-    return { error: translateAuthError(error.message) };
+    return { error: translateAuthError(error.message, error.code) };
   }
 
   redirect("/dashboard");
@@ -93,7 +93,12 @@ export async function logout() {
   redirect("/login");
 }
 
-function translateAuthError(message: string): string {
+function translateAuthError(message: string, code?: string): string {
+  const text = `${code ?? ""} ${message}`.toLowerCase();
+
+  if (text.includes("over_email_send_rate_limit") || text.includes("email rate limit")) {
+    return "Email yuborish limiti tugadi (Supabase). 1 soatdan keyin qayta urinib ko'ring, yoki Dashboard → Authentication → Providers → Email → \"Confirm email\" ni vaqtincha o'chiring.";
+  }
   if (message.includes("Invalid login credentials")) {
     return "Email yoki parol noto'g'ri.";
   }
@@ -102,6 +107,9 @@ function translateAuthError(message: string): string {
   }
   if (message.includes("Password should be")) {
     return "Parol talablariga javob bermaydi (kamida 6 belgi).";
+  }
+  if (text.includes("redirect") && text.includes("not allowed")) {
+    return "Redirect URL ruxsat etilmagan. Supabase Authentication → URL Configuration da production URL ni qo'shing.";
   }
   return "Xatolik yuz berdi. Qayta urinib ko'ring.";
 }

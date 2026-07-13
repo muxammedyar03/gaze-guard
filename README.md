@@ -49,7 +49,12 @@ Vercel > Project > Settings > Environment Variables:
 
 Agar Site URL/Redirect URLs localhost qolsa, confirm email havolasi `localhost:3000` ga ketadi.
 
-Email tasdiqlash (confirmation) sukut bo'yicha yoqilgan bo'lishi mumkin — agar test paytida buni o'chirib turmoqchi bo'lsangiz: Authentication > Providers > Email > "Confirm email" ni o'chiring, aks holda ro'yxatdan o'tgandan keyin emailga link kelishini kutish kerak bo'ladi.
+Email tasdiqlash (confirmation) sukut bo'yicha yoqilgan. Free plan'da soatiga juda kam tasdiqlash xati yuboriladi — `email rate limit exceeded` chiqsa:
+- 1 soat kut ing, yoki
+- Authentication > Providers > Email > **Confirm email** ni vaqtincha o'chiring (test uchun), yoki
+- Custom SMTP ulang.
+
+Eslatma: register/login **Server Action** orqali ishlaydi — brauzer Network tabida `supabase.co` so'rovi ko'rinmaydi (serverdan ketadi).
 
 ## Papka tuzilishi
 
