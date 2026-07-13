@@ -31,8 +31,23 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
 ## Supabase Auth sozlamalari (bir martalik)
 
 Supabase dashboard > Authentication > URL Configuration bo'limida:
-- **Site URL**: `http://localhost:3000` (keyinchalik production domenga o'zgartiring)
-- **Redirect URLs**: `http://localhost:3000/auth/callback` va `http://localhost:3000/**` qo'shing
+
+**Local:**
+- **Site URL**: `http://localhost:3000`
+- **Redirect URLs**: `http://localhost:3000/auth/callback`
+
+**Production ([gaze-guard.vercel.app](https://gaze-guard.vercel.app/)) — majburiy:**
+- **Site URL**: `https://gaze-guard.vercel.app`
+- **Redirect URLs** (ikkalasini ham qo'shing):
+  - `https://gaze-guard.vercel.app/auth/callback`
+  - `http://localhost:3000/auth/callback` (local test uchun)
+
+Vercel > Project > Settings > Environment Variables:
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `NEXT_PUBLIC_SITE_URL` = `https://gaze-guard.vercel.app` (Production)
+
+Agar Site URL/Redirect URLs localhost qolsa, confirm email havolasi `localhost:3000` ga ketadi.
 
 Email tasdiqlash (confirmation) sukut bo'yicha yoqilgan bo'lishi mumkin — agar test paytida buni o'chirib turmoqchi bo'lsangiz: Authentication > Providers > Email > "Confirm email" ni o'chiring, aks holda ro'yxatdan o'tgandan keyin emailga link kelishini kutish kerak bo'ladi.
 
