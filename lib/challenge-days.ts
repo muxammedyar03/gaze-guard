@@ -8,6 +8,12 @@ export function isDayComplete(day?: DayRowLike) {
   return !!(day && day.phone_done && day.life_done && day.tv_done);
 }
 
+/** Kun ichidagi 3 bo'limdan nechtasi bajarilgan (0–3). */
+export function dayProgressCount(day?: DayRowLike) {
+  if (!day) return 0;
+  return [day.phone_done, day.life_done, day.tv_done].filter(Boolean).length;
+}
+
 function toLocalDay(date: Date): Date {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);

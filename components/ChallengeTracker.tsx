@@ -15,6 +15,7 @@ import {
   formatUnlockDate,
   isDayComplete,
   isDayUnlocked,
+  dayProgressCount,
 } from "@/lib/challenge-days";
 
 type DayRow = {
@@ -469,30 +470,69 @@ export default function ChallengeTracker() {
         >
           {visibleDays.map((dayNumber) => {
             const unlocked = checkUnlocked(dayNumber);
-            const complete = isDayComplete(dMap[dayNumber]);
+            const day = dMap[dayNumber];
+            const complete = isDayComplete(day);
+            const doneCount = dayProgressCount(day);
+            const progress = doneCount / 3;
             const isFocus = dayNumber === focusDay;
             const label = `${dayNumber}-kun`;
 
             if (unlocked) {
-              const ringColor = complete
-                ? "border-emerald-500"
-                : isFocus
-                ? "border-emerald-400 ring-2 ring-emerald-300 ring-offset-2"
-                : "border-amber-400";
+              const size = 72;
+              const stroke = 5;
+              const radius = (size - stroke) / 2;
+              const circumference = 2 * Math.PI * radius;
+              const dashOffset = circumference * (1 - progress);
+              const trackColor = complete ? "#22C55E" : "rgba(148, 163, 184, 0.45)";
+              const progressColor = complete ? "#22C55E" : "#22C55E";
               const fillColor = complete
                 ? "bg-emerald-400"
-                : isFocus
-                ? "bg-emerald-400"
-                : "bg-amber-300";
+                : doneCount > 0 || isFocus
+                ? "bg-green-500"
+                : "bg-amber-200";
 
               return (
                 <button
                   key={dayNumber}
                   data-day={dayNumber}
                   onClick={() => openDay(dayNumber)}
-                  className={`shrink-0 w-[72px] h-[72px] rounded-full border-[3px] ${ringColor} ${fillColor} flex items-center justify-center transition-transform hover:scale-105 active:scale-95 shadow-sm`}
+                  aria-label={`${label}, ${doneCount}/3 bajarildi`}
+                  className="relative shrink-0 w-[72px] h-[72px] flex items-center justify-center transition-transform hover:scale-105 active:scale-95"
                 >
-                  <span className="text-xs font-bold text-white">{label}</span>
+                  <svg
+                    width={size}
+                    height={size}
+                    className="absolute inset-0 -rotate-90"
+                    aria-hidden
+                  >
+                    <circle
+                      cx={size / 2}
+                      cy={size / 2}
+                      r={radius}
+                      fill="none"
+                      stroke={trackColor}
+                      strokeWidth={stroke}
+                    />
+                    <circle
+                      cx={size / 2}
+                      cy={size / 2}
+                      r={radius}
+                      fill="none"
+                      stroke={progressColor}
+                      strokeWidth={stroke}
+                      strokeLinecap="round"
+                      strokeDasharray={circumference}
+                      strokeDashoffset={dashOffset}
+                      className="transition-[stroke-dashoffset] duration-300 ease-out"
+                    />
+                  </svg>
+                  <span
+                    className={`relative z-10 w-[54px] h-[54px] rounded-full ${fillColor} flex items-center justify-center shadow-sm`}
+                  >
+                    <span className="text-[11px] font-bold text-white leading-tight text-center px-0.5">
+                      {label}
+                    </span>
+                  </span>
                 </button>
               );
             }
