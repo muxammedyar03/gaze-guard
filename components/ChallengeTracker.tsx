@@ -12,11 +12,14 @@ import {
   parseDayNotes,
 } from "@/lib/day-notes";
 import {
+  getCalendarChallengeDay,
   getCurrentDay,
   getDayUnlockDate,
   formatUnlockDate,
   isDayComplete,
   isDayUnlocked,
+  isDayViewable,
+  isUnlockTomorrow,
   dayProgressCount,
 } from "@/lib/challenge-days";
 import {
@@ -191,6 +194,9 @@ export default function ChallengeTracker() {
   const checkUnlocked = (dayNumber: number) =>
     isDayUnlocked(dayNumber, startedAt, dMap);
 
+  const checkViewable = (dayNumber: number) =>
+    isDayViewable(dayNumber, startedAt, dMap);
+
   async function toggleCategory(
     dayNumber: number,
     key: (typeof CATEGORIES)[number]["key"],
@@ -291,7 +297,7 @@ export default function ChallengeTracker() {
   }
 
   function openDay(dayNumber: number) {
-    if (!checkUnlocked(dayNumber)) return;
+    if (!checkViewable(dayNumber)) return;
     setSelectedDay(dayNumber);
     setView("day");
   }
@@ -334,6 +340,7 @@ export default function ChallengeTracker() {
   if (view === "day") {
     const day = dMap[selectedDay];
     const allDone = isDayComplete(day);
+    const editable = checkUnlocked(selectedDay);
     const isSaving = savingDay === selectedDay;
     const startDate = getDayUnlockDate(challenge.started_at, selectedDay);
 
@@ -408,13 +415,14 @@ export default function ChallengeTracker() {
                         )
                       }
                       placeholder="Izoh qo'shing..."
-                      disabled={isSaving || !!isNoteSaving}
+                      disabled={!editable || isSaving || !!isNoteSaving}
+                      readOnly={!editable}
                       className="mt-2 w-full text-sm text-slate-600 placeholder-slate-300 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-300 focus:ring-1 focus:ring-emerald-300 disabled:opacity-50"
                     />
                   </div>
                   <button
                     onClick={() => toggleCategory(selectedDay, key, field)}
-                    disabled={isSaving}
+                    disabled={!editable || isSaving}
                     aria-label={`${label} — ${done ? "bajarildi" : "bajarilmadi"}`}
                     className={`w-11 h-11 shrink-0 rounded-md border-2 flex items-center justify-center transition-all disabled:opacity-50 ${
                       done
@@ -474,14 +482,24 @@ export default function ChallengeTracker() {
   const focusDay = currentDay;
   const visibleEnd = Math.min(40, focusDay + 3);
   const visibleDays = Array.from({ length: visibleEnd }, (_, i) => i + 1);
+  const calendarDay = getCalendarChallengeDay(startedAt);
   const nextDay = currentDay + 1;
+  const nextUnlockDate = getDayUnlockDate(challenge.started_at, nextDay);
   const showNextDayHint =
     nextDay <= 40 &&
+    calendarDay === currentDay &&
     isDayComplete(dMap[currentDay]) &&
     !checkUnlocked(nextDay);
-  const nextDayUnlockDate = showNextDayHint
-    ? formatUnlockDate(getDayUnlockDate(challenge.started_at, nextDay))
+  const nextDayHint = showNextDayHint
+    ? isUnlockTomorrow(nextUnlockDate)
+      ? `${nextDay}-kun ertaga ochiladi`
+      : `${nextDay}-kun ${formatUnlockDate(nextUnlockDate)} da ochiladi`
     : null;
+  const blockedByPrevious =
+    calendarDay === currentDay &&
+    currentDay > 1 &&
+    !checkUnlocked(currentDay) &&
+    !isDayComplete(dMap[currentDay - 1]);
 
   return (
     <div className="min-h-screen island-gradient flex flex-col relative">
@@ -539,6 +557,7 @@ export default function ChallengeTracker() {
         >
           {visibleDays.map((dayNumber) => {
             const unlocked = checkUnlocked(dayNumber);
+            const viewable = checkViewable(dayNumber);
             const day = dMap[dayNumber];
             const complete = isDayComplete(day);
             const doneCount = dayProgressCount(day);
@@ -546,7 +565,7 @@ export default function ChallengeTracker() {
             const isFocus = dayNumber === focusDay;
             const label = `${dayNumber}-kun`;
 
-            if (unlocked) {
+            if (viewable) {
               const size = 72;
               const stroke = 5;
               const radius = (size - stroke) / 2;
@@ -629,10 +648,14 @@ export default function ChallengeTracker() {
           })}
         </div>
 
-        {nextDayUnlockDate && (
-          <p className="text-center text-xs text-slate-500 mt-4">
-            {nextDay}-kun {nextDayUnlockDate} da ochiladi
+        {blockedByPrevious && (
+          <p className="text-center text-xs text-amber-600 mt-4">
+            {currentDay}-kun ochilishi uchun avval {currentDay - 1}-kuni
+            tugallang
           </p>
+        )}
+        {nextDayHint && (
+          <p className="text-center text-xs text-slate-500 mt-4">{nextDayHint}</p>
         )}
       </div>
     </div>

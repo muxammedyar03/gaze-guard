@@ -16,6 +16,7 @@ import {
   serializeDayNotes,
   setCategoryNote,
 } from "@/lib/day-notes";
+import { isDayUnlocked } from "@/lib/challenge-days";
 
 export type SyncStatus = "idle" | "syncing" | "offline" | "error";
 
@@ -222,6 +223,18 @@ export async function applyLocalMutation(
   }
 
   const days = await getCachedDays();
+  const dayMap: Record<
+    number,
+    { phone_done: boolean; life_done: boolean; tv_done: boolean }
+  > = {};
+  for (const d of days) {
+    dayMap[d.day_number] = d;
+  }
+
+  if (!isDayUnlocked(payload.dayNumber, challenge.started_at, dayMap)) {
+    throw new Error("Bu kun hali ochilmagan");
+  }
+
   const existing = days.find((d) => d.day_number === payload.dayNumber);
   const next = applyPayloadToDay(existing, payload, challenge.id);
   await putCachedDay(next);
