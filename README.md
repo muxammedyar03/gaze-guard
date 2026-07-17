@@ -75,7 +75,29 @@ lib/supabase/
 middleware.ts                — session yangilash + route himoyasi
 ```
 
-## Keyingi qadamlar (ixtiyoriy)
+## Capacitor (Android / iOS)
 
-- Production'ga chiqarganda Vercel'da environment variable'larni sozlang va Supabase Site URL'ni yangilang.
+App production saytni WebView da ochadi (`https://gaze-guard.vercel.app`) va challenge ma'lumotini IndexedDB da oflayn saqlaydi. Internet qaytganda `/api/challenge*` ga sync qilinadi.
+
+```bash
+npm install
+npx cap sync
+# Android (CLI):
+cd android && ./gradlew assembleDebug
+# yoki Android Studio:
+npm run cap:android
+# iOS (macOS + Xcode):
+npm run cap:ios
+```
+
+Local debug uchun:
+
+```bash
+CAPACITOR_SERVER_URL=http://10.0.2.2:3000 CAPACITOR_CLEARTEXT=true npx cap sync android
+```
+
+Oflayn: birinchi marta online login + dashboard ochilishi kerak (cache yoziladi). Keyin airplane mode da toggle/izoh ishlaydi; online bo‘lganda outbox flush qilinadi.
+
+Logout IndexedDB + outbox ni tozalaydi.
+
 - Agar bir nechta odam bir xil challenge'ni ko'rishi kerak bo'lsa (masalan oila), `challenges` jadvaliga `shared_with` kabi maydon qo'shish mumkin — hozircha har bir user faqat o'zinikini ko'radi.

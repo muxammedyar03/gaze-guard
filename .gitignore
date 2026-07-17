@@ -32,3 +32,14 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
+
+# Capacitor / native
+/android/.gradle
+/android/app/build
+/android/build
+/android/captures
+/android/local.properties
+/ios/App/Pods
+/ios/App/build
+*.keystore
+!debug.keystore

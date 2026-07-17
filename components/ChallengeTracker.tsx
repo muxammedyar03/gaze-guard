@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { ChevronLeft, Menu } from "lucide-react";
+import { App as CapApp } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 import LogoutButton from "@/components/LogoutButton";
 import FloatingIsland from "@/components/FloatingIsland";
 import Confetti from "@/components/Confetti";
@@ -17,24 +19,15 @@ import {
   isDayUnlocked,
   dayProgressCount,
 } from "@/lib/challenge-days";
-
-type DayRow = {
-  id: string;
-  challenge_id: string;
-  day_number: number;
-  phone_done: boolean;
-  life_done: boolean;
-  tv_done: boolean;
-  note: string;
-};
-
-type Challenge = {
-  id: string;
-  user_id: string;
-  started_at: string;
-  finished_at: string | null;
-  is_active: boolean;
-};
+import {
+  applyLocalMutation,
+  getPendingCount,
+  hydrate,
+  subscribeNetwork,
+  syncFromServer,
+  type Challenge,
+  type DayRow,
+} from "@/lib/offline";
 
 const CATEGORIES = [
   {
@@ -88,6 +81,7 @@ function formatDate(dateStr: string) {
 }
 
 type View = "home" | "day";
+type SyncUi = "idle" | "syncing" | "offline" | "pending";
 
 export default function ChallengeTracker() {
   const [challenge, setChallenge] = useState<Challenge | null>(null);
@@ -100,27 +94,88 @@ export default function ChallengeTracker() {
   const [savingDay, setSavingDay] = useState<number | null>(null);
   const [savingNote, setSavingNote] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [syncUi, setSyncUi] = useState<SyncUi>("idle");
+  const [pendingCount, setPendingCount] = useState(0);
   const dayListRef = useRef<HTMLDivElement>(null);
+  const syncingRef = useRef(false);
+
+  const applyHydrate = useCallback(
+    (result: Awaited<ReturnType<typeof hydrate>>) => {
+      setChallenge(result.challenge);
+      setDays(result.days);
+      setPendingCount(result.pendingCount);
+      if (!result.online) {
+        setSyncUi("offline");
+      } else if (result.pendingCount > 0) {
+        setSyncUi("pending");
+      } else {
+        setSyncUi("idle");
+      }
+    },
+    []
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/challenge");
-      if (!res.ok) throw new Error("load failed");
-      const json = await res.json();
-      setChallenge(json.challenge);
-      setDays(json.days || []);
-      setError(null);
+      const result = await hydrate();
+      applyHydrate(result);
+      if (!result.challenge && !result.fromCache) {
+        setError("Ma'lumotlarni yuklashda xatolik. Sahifani yangilang.");
+      } else if (!result.challenge && result.fromCache && !result.online) {
+        setError("Oflayn. Avval internet bilan kiring, keyin offline ishlaydi.");
+      } else {
+        setError(null);
+      }
     } catch {
       setError("Ma'lumotlarni yuklashda xatolik. Sahifani yangilang.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyHydrate]);
+
+  const runSync = useCallback(async () => {
+    if (syncingRef.current) return;
+    syncingRef.current = true;
+    setSyncUi("syncing");
+    try {
+      const result = await syncFromServer();
+      applyHydrate(result);
+      setError(null);
+    } catch {
+      setSyncUi("pending");
+    } finally {
+      syncingRef.current = false;
+    }
+  }, [applyHydrate]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    const unsub = subscribeNetwork((online) => {
+      if (online) {
+        runSync();
+      } else {
+        setSyncUi("offline");
+      }
+    });
+    return unsub;
+  }, [runSync]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let handle: { remove: () => Promise<void> } | null = null;
+    CapApp.addListener("appStateChange", ({ isActive }) => {
+      if (isActive) runSync();
+    }).then((h) => {
+      handle = h;
+    });
+    return () => {
+      handle?.remove();
+    };
+  }, [runSync]);
 
   const dMap = dayMap(days);
   const completedDays = Object.values(dMap).filter(isDayComplete).length;
@@ -164,24 +219,21 @@ export default function ChallengeTracker() {
 
     setSavingDay(dayNumber);
     try {
-      const res = await fetch("/api/challenge/day", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          challengeId: challenge.id,
-          dayNumber,
-          [field]: nextValue,
-        }),
+      const { day } = await applyLocalMutation({
+        challengeId: challenge.id,
+        dayNumber,
+        [field]: nextValue,
       });
-      if (!res.ok) throw new Error("save failed");
-      const json = await res.json();
       setDays((prev) => {
         const others = prev.filter((d) => d.day_number !== dayNumber);
-        return [...others, json.day].sort((a, b) => a.day_number - b.day_number);
+        return [...others, day].sort((a, b) => a.day_number - b.day_number);
       });
+      setPendingCount(await getPendingCount());
       setError(null);
+      const pending = await getPendingCount();
+      if (pending > 0) setSyncUi("pending");
     } catch {
-      setError("Saqlashda xatolik. Qayta urinib ko'ring.");
+      setError("Saqlashda xatolik. O'zgarish lokal saqlandi yoki qayta urinib ko'ring.");
       load();
     } finally {
       setSavingDay(null);
@@ -218,25 +270,21 @@ export default function ChallengeTracker() {
     const saveKey = `${dayNumber}-${noteKey}`;
     setSavingNote(saveKey);
     try {
-      const res = await fetch("/api/challenge/day", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          challengeId: challenge.id,
-          dayNumber,
-          [noteField]: value,
-        }),
+      const { day } = await applyLocalMutation({
+        challengeId: challenge.id,
+        dayNumber,
+        [noteField]: value,
       });
-      if (!res.ok) throw new Error("save failed");
-      const json = await res.json();
       setDays((prev) => {
         const others = prev.filter((d) => d.day_number !== dayNumber);
-        return [...others, json.day].sort((a, b) => a.day_number - b.day_number);
+        return [...others, day].sort((a, b) => a.day_number - b.day_number);
       });
+      setPendingCount(await getPendingCount());
       setError(null);
+      const pending = await getPendingCount();
+      if (pending > 0) setSyncUi("pending");
     } catch {
-      setError("Izohni saqlashda xatolik.");
-      load();
+      setError("Izoh lokal saqlandi. Internet qaytganda sinxronlanadi.");
     } finally {
       setSavingNote(null);
     }
@@ -255,6 +303,15 @@ export default function ChallengeTracker() {
     setTimeout(() => setShowConfetti(false), 3000);
   }
 
+  const syncLabel =
+    syncUi === "offline"
+      ? "Oflayn"
+      : syncUi === "syncing"
+      ? "Sinxronlanmoqda…"
+      : syncUi === "pending"
+      ? `Kutilmoqda (${pendingCount})`
+      : null;
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
@@ -265,8 +322,10 @@ export default function ChallengeTracker() {
 
   if (!challenge) {
     return (
-      <div className="flex items-center justify-center py-24">
-        <p className="text-sm text-red-500">{error}</p>
+      <div className="flex items-center justify-center py-24 px-6">
+        <p className="text-sm text-red-500 text-center">
+          {error || "Ma'lumot topilmadi."}
+        </p>
       </div>
     );
   }
@@ -437,8 +496,13 @@ export default function ChallengeTracker() {
         >
           <Menu size={22} />
         </button>
-        <p className="text-xs text-slate-600 font-medium">
+        <p className="text-xs text-slate-600 font-medium text-right">
           {completedDays}/40 kun
+          {syncLabel && (
+            <span className="block text-[10px] text-slate-500 font-normal mt-0.5">
+              {syncLabel}
+            </span>
+          )}
         </p>
       </header>
 
@@ -458,6 +522,11 @@ export default function ChallengeTracker() {
 
       {error && (
         <p className="text-xs text-red-500 text-center px-5 mb-2">{error}</p>
+      )}
+      {syncUi === "offline" && !error && (
+        <p className="text-xs text-amber-600 text-center px-5 mb-2">
+          Oflayn rejim — o&apos;zgarishlar internet qaytganda saqlanadi
+        </p>
       )}
 
       {/* Kun tugmalari — gorizontal, bugungi va oldingi kunlar bilan */}
