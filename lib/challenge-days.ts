@@ -45,23 +45,34 @@ export function getCalendarChallengeDay(
   return Math.min(Math.max(daysSinceStart + 1, 1), 40);
 }
 
+/** N-kun uchun kalendar sanasi yetganmi. */
+export function hasCalendarDateReached(
+  startedAt: string,
+  dayNumber: number,
+  now = new Date()
+): boolean {
+  const today = toLocalDay(now);
+  const unlockDate = getDayUnlockDate(startedAt, dayNumber);
+  return today >= unlockDate;
+}
+
 /**
  * Kun tahrirlash uchun ochiq bo'lishi uchun:
- * 1) Faqat bugungi kalendar kuniga mos challenge kuni (24 soatda 1 kun)
+ * 1) Kalendar sanasi yetgan bo'lishi kerak (qoldirilgan kunlarni to'ldirish mumkin)
  * 2) N > 1 bo'lsa, oldingi kun to'liq bajarilgan bo'lishi kerak
+ * Kelajakdagi kunlar (kalendar sanasi yetmagan) ochilmaydi.
  */
 export function isDayUnlocked(
   dayNumber: number,
   startedAt: string,
   dMap: Record<number, DayRowLike | undefined>
 ): boolean {
-  const todaysDay = getCalendarChallengeDay(startedAt);
-  if (todaysDay === 0 || dayNumber !== todaysDay) return false;
+  if (!hasCalendarDateReached(startedAt, dayNumber)) return false;
   if (dayNumber === 1) return true;
   return isDayComplete(dMap[dayNumber - 1]);
 }
 
-/** Bajarilgan o'tgan kunlarni ko'rish mumkin; faqat bugungi kun tahrirlanadi. */
+/** Tahrirlash yoki ko'rish mumkin bo'lgan kunlar. */
 export function isDayViewable(
   dayNumber: number,
   startedAt: string,
@@ -71,15 +82,35 @@ export function isDayViewable(
   return isDayComplete(dMap[dayNumber]);
 }
 
-/** Hozirgi fokusdagi kun — bugungi kalendar kuniga mos challenge kuni. */
+/** Hozirgi fokus — kalendar oralig'idagi birinchi tugallanmagan kun. */
 export function getCurrentDay(
   startedAt: string,
   dMap: Record<number, DayRowLike | undefined>
 ): number {
-  const todaysDay = getCalendarChallengeDay(startedAt);
-  if (todaysDay === 0) return 1;
-  if (todaysDay >= 40 && isDayComplete(dMap[40])) return 40;
-  return todaysDay;
+  const calendarDay = getCalendarChallengeDay(startedAt);
+  if (calendarDay === 0) return 1;
+
+  for (let n = 1; n <= calendarDay; n++) {
+    if (!isDayComplete(dMap[n])) return n;
+  }
+
+  if (calendarDay >= 40 && isDayComplete(dMap[40])) return 40;
+  return calendarDay;
+}
+
+/** Kalendar oralig'idagi qoldirilgan (tugallanmagan) kunlar soni. */
+export function getMissedDayCount(
+  startedAt: string,
+  dMap: Record<number, DayRowLike | undefined>
+): number {
+  const calendarDay = getCalendarChallengeDay(startedAt);
+  if (calendarDay === 0) return 0;
+
+  let missed = 0;
+  for (let n = 1; n <= calendarDay; n++) {
+    if (!isDayComplete(dMap[n])) missed++;
+  }
+  return missed;
 }
 
 export function formatUnlockDate(date: Date): string {
@@ -90,7 +121,7 @@ export function formatUnlockDate(date: Date): string {
   });
 }
 
-/** Keyingi kun ertaga ochiladimi (bugun tugallangan bo'lsa). */
+/** Keyingi kun ertaga ochiladimi (kalendar sanasi yetmagan). */
 export function isUnlockTomorrow(unlockDate: Date, now = new Date()): boolean {
   const tomorrow = toLocalDay(now);
   tomorrow.setDate(tomorrow.getDate() + 1);

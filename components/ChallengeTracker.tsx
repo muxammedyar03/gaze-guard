@@ -15,6 +15,7 @@ import {
   getCalendarChallengeDay,
   getCurrentDay,
   getDayUnlockDate,
+  getMissedDayCount,
   formatUnlockDate,
   isDayComplete,
   isDayUnlocked,
@@ -478,28 +479,27 @@ export default function ChallengeTracker() {
     );
   }
 
-  // Bosh sahifa — gorizontal kunlar: 1-kundan boshlab bugungi + 3 kungacha
+  // Bosh sahifa — gorizontal kunlar: kalendar va fokus kunlariga qarab
   const focusDay = currentDay;
-  const visibleEnd = Math.min(40, focusDay + 3);
-  const visibleDays = Array.from({ length: visibleEnd }, (_, i) => i + 1);
   const calendarDay = getCalendarChallengeDay(startedAt);
+  const visibleEnd = Math.min(40, Math.max(calendarDay, focusDay) + 3);
+  const visibleDays = Array.from({ length: visibleEnd }, (_, i) => i + 1);
+  const missedCount = getMissedDayCount(startedAt, dMap);
   const nextDay = currentDay + 1;
   const nextUnlockDate = getDayUnlockDate(challenge.started_at, nextDay);
   const showNextDayHint =
     nextDay <= 40 &&
-    calendarDay === currentDay &&
     isDayComplete(dMap[currentDay]) &&
-    !checkUnlocked(nextDay);
+    nextDay > calendarDay;
   const nextDayHint = showNextDayHint
     ? isUnlockTomorrow(nextUnlockDate)
       ? `${nextDay}-kun ertaga ochiladi`
       : `${nextDay}-kun ${formatUnlockDate(nextUnlockDate)} da ochiladi`
     : null;
-  const blockedByPrevious =
-    calendarDay === currentDay &&
-    currentDay > 1 &&
-    !checkUnlocked(currentDay) &&
-    !isDayComplete(dMap[currentDay - 1]);
+  const catchUpHint =
+    missedCount > 1
+      ? `Siz ${missedCount} kunni qoldiribsiz — ketma-ket to'ldiring`
+      : null;
 
   return (
     <div className="min-h-screen island-gradient flex flex-col relative">
@@ -648,11 +648,8 @@ export default function ChallengeTracker() {
           })}
         </div>
 
-        {blockedByPrevious && (
-          <p className="text-center text-xs text-amber-600 mt-4">
-            {currentDay}-kun ochilishi uchun avval {currentDay - 1}-kuni
-            tugallang
-          </p>
+        {catchUpHint && (
+          <p className="text-center text-xs text-amber-600 mt-4">{catchUpHint}</p>
         )}
         {nextDayHint && (
           <p className="text-center text-xs text-slate-500 mt-4">{nextDayHint}</p>
